@@ -118,3 +118,17 @@ export function lerSnapshot(contrato) {
   promessa.catch(() => { if (cacheBase.get(contrato)?.promessa === promessa) cacheBase.delete(contrato); });
   return promessa;
 }
+
+// Detalhe de erro (mensagens do Selenium, COs que falharam) é só para o
+// administrador geral, que vê na aba Técnico. Os demais recebem só "erro" /
+// "erro parcial" — os avisos de dados desatualizados continuam, porque vêm
+// das datas, não do erro. Cópia rasa: o snapshot em cache não é alterado.
+export function semErros(snapshot) {
+  const status = {};
+  for (const [chave, st] of Object.entries(snapshot.status || {})) {
+    const e = st?.estado || "";
+    status[chave] = { ...st, estado: e.startsWith("erro parcial") ? "erro parcial" : e.startsWith("erro") ? "erro" : e };
+  }
+  const limpar = (secao) => (secao ? { ...secao, cos_com_erro: [] } : secao);
+  return { ...snapshot, status, campo: limpar(snapshot.campo), programaveis: limpar(snapshot.programaveis) };
+}

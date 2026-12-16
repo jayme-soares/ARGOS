@@ -434,3 +434,31 @@ body.bloqueado { overflow: hidden; }
   .tabela tbody tr.grupo-linha { display: block; background: none; border: 0; box-shadow: none; padding: 12px 0 2px; margin: 0; }
   .celula-endereco { max-width: none; white-space: normal; }
 }
+
+/* ------------------------------------------------------------------
+   Aba Técnico (só o administrador geral)
+   ------------------------------------------------------------------ */
+.tecnico { display: grid; gap: 12px; margin-bottom: 16px; min-width: 0; }
+.tec-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--texto-2); font-size: 13px; }
+.tec-alerta { color: var(--vencida); font-weight: 600; }
+.tecnico .aviso ul { margin: 6px 0 0 18px; padding: 0; }
+.tecnico .aviso.ok { background: var(--ok-bg); color: var(--ok); }
+.tec-grade { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.tec-card { background: var(--bg-elev); border: 1px solid var(--borda); border-radius: var(--raio); padding: 12px 14px; box-shadow: var(--sombra); min-width: 0; }
+.tec-card h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--texto-2); }
+.tec-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
+.tec-card dt { color: var(--texto-2); }
+.tec-card dd { margin: 0; overflow-wrap: anywhere; }
+.tec-contrato { margin: 10px 0 4px; font-weight: 600; font-size: 13px; }
+.tec-contrato:first-child { margin-top: 0; }
+.tec-estado { font-family: var(--mono); font-size: 12px; }
+.tec-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.tec-nota { margin: 8px 0; font-size: 12px; color: var(--texto-2); }
+.tec-tabela { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tec-tabela td { padding: 4px 6px; border-top: 1px solid var(--borda); vertical-align: top; white-space: nowrap; }
+.tec-tabela td.tec-res { white-space: normal; overflow-wrap: anywhere; color: var(--texto-2); width: 100%; }
+.tec-pre { margin: 0 0 8px; padding: 8px 10px; background: var(--bg-sunk); border-radius: 6px; font-family: var(--mono); font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+.tec-pre.tec-erros { color: var(--vencida); }
+.tec-pre.tec-logs { max-height: 520px; }
+.tec-filtro { width: 100%; margin-bottom: 8px; padding: 6px 10px; border: 1px solid var(--borda); border-radius: 6px; background: var(--bg); color: var(--texto); font: inherit; font-size: 13px; }
+.tecnico details summary { cursor: pointer; font-size: 12px; color: var(--texto-2); margin: 4px 0; }

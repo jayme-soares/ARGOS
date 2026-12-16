@@ -10,7 +10,7 @@
 // O token fica no navegador da TV; o banco guarda só o hash. Só vai o que a
 // tela mostra: sem nome, endereço nem código do cliente.
 import { createHash, randomBytes } from "node:crypto";
-import { CHAVES, lerSnapshot } from "./_snapshot.js";
+import { CHAVES, lerSnapshot, semErros } from "./_snapshot.js";
 
 const hash = (token) => createHash("sha256").update(token).digest("hex");
 
@@ -35,7 +35,8 @@ const CAMPOS_ABERTA = ["tdc", "ordem", "equipe", "equipe_nome", "co", "bairro", 
 const CAMPOS_FINALIZADA = ["tdc", "equipe", "equipe_nome", "co", "vencimento", "finalizada_em", "no_prazo"];
 const CAMPOS_PROGRAMAVEL = ["tdc", "ordem", "tipo", "vencimento", "primeiro_visto_em", "co"];
 
-function snapshotDaTv(s) {
+function snapshotDaTv(completo) {
+  const s = semErros(completo);
   const campo = s.campo || {};
   const prog = s.programaveis || {};
   return {

@@ -332,7 +332,6 @@ function renderAvisos(snap, agora) {
     }
     [["programaveis", "Programáveis"], ["campo", "Em campo"]].forEach(function (p) {
       var e = (snap.status && snap.status[p[0]] && snap.status[p[0]].estado) || "";
-      if (e.indexOf("erro") === 0 && e.indexOf("erro parcial") !== 0) avisos.push({ cls: "erro", txt: p[1] + ": erro na última leitura do eOrder." });
       var cos = (snap[p[0]] && snap[p[0]].cos_com_erro) || [];
       if (cos.length) avisos.push({ txt: p[1] + ": sem dados novos de " + cos.map(nomeCo).join(", ") + " (ficaram os anteriores)." });
     });

@@ -155,6 +155,10 @@ function descreverStatus(st) {
   if (e === "fora_do_horario") return { cls: "pausa", txt: "fora do horário" };
   // Negociação: algum CO falhou, os outros foram lidos.
   if (e.startsWith("erro parcial")) return { cls: "parcial", txt: "parcial" };
+  // Sem o detalhe (quem não é o administrador geral recebe só "erro"): o bot
+  // tenta de novo no ciclo seguinte; se demorar, o aviso de dados
+  // desatualizados aparece.
+  if (e === "erro") return { cls: "parcial", txt: "tentando novamente" };
   if (e.startsWith("erro")) return { cls: "erro", txt: "erro" };
   return { cls: "ocupado", txt: e.replaceAll("_", " ") };
 }

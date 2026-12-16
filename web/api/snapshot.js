@@ -5,7 +5,7 @@
 // Um snapshot por contrato (?contrato=soc|negociacao). A gestão só lê os
 // contratos liberados para ela (o administrador geral lê todos); a equipe lê
 // sempre o do próprio contrato, já filtrado pela equipe.
-import { CHAVES, lerSnapshot } from "./_snapshot.js";
+import { CHAVES, lerSnapshot, semErros } from "./_snapshot.js";
 
 const normalizarEquipe = (e) => String(e || "").replace(/\s+/g, "").toUpperCase();
 // Igual a argos_contratos_efetivos() no banco.
@@ -100,7 +100,8 @@ export default async function handler(req, res) {
       return res.status(404).json({ erro: "O bot ainda não publicou nenhum dado." });
     }
     res.setHeader("Content-Type", "application/json; charset=utf-8");
-    const corpo = ehEquipe ? snapshotDaEquipe(snapshot, normalizarEquipe(acesso.equipe)) : snapshot;
+    const corpo = ehEquipe ? snapshotDaEquipe(semErros(snapshot), normalizarEquipe(acesso.equipe))
+      : acesso.super_admin ? snapshot : semErros(snapshot);
     return res.status(200).send(JSON.stringify(corpo));
   } catch (e) {
     return res.status(502).json({ erro: `Falha ao ler o Upstash: ${e.message}` });

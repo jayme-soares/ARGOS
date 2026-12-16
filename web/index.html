@@ -118,6 +118,7 @@
       <button role="tab" data-aba="avisos" class="aba" id="aba-avisos" title="Avisos às equipes e confirmações" hidden>Avisos <span class="contador" id="cont-avisos">0</span></button>
       <button role="tab" data-aba="acessos" class="aba" id="aba-acessos" hidden>Acessos <span class="contador" id="cont-acessos">0</span></button>
       <button role="tab" data-aba="tvs" class="aba" id="aba-tvs" title="TVs do modo kiosk (/tv)" hidden>TVs <span class="contador" id="cont-tvs">0</span></button>
+      <button role="tab" data-aba="tecnico" class="aba" id="aba-tecnico" title="Diagnóstico técnico do bot (só o administrador geral)" hidden>Técnico <span class="contador" id="cont-tecnico"></span></button>
     </nav>
 
     <!-- Aba TVs: parear uma TV pelo PIN que aparece em /tv (migração 005). -->
@@ -135,6 +136,10 @@
       <button class="btn-primario" type="submit">Parear TV</button>
       <p class="parear-tv-msg" id="parear-tv-msg"></p>
     </form>
+
+    <!-- Aba Técnico (só o administrador geral): diagnóstico publicado pelo
+         agente do servidor (ops/vigia/vigia.py painel) — migração 008. -->
+    <section class="tecnico" id="tecnico" hidden aria-label="Diagnóstico técnico"></section>
 
     <section class="filtros" id="filtros">
       <div class="busca">

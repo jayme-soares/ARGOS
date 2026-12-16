@@ -393,7 +393,16 @@ function renderizar() {
   renderAbas(campo, programaveis, finalizadas, agora);
   renderFiltros(campo, finalizadas, programaveis);
   if ((estado.aba === "acessos" || estado.aba === "tvs") && !ehAdmin()) estado.aba = "campo";
-  renderTabela(campo, programaveis, finalizadas, agora);
+  if (estado.aba === "tecnico" && !ehSuperAdmin()) estado.aba = "campo";
+  const ehTecnico = estado.aba === "tecnico";
+  $("#tecnico").hidden = !ehTecnico;
+  $(".tabela-wrap").hidden = ehTecnico;
+  if (ehTecnico) {
+    $("#filtros").hidden = true;
+    renderTecnico();
+  } else {
+    renderTabela(campo, programaveis, finalizadas, agora);
+  }
   $("#usuario-atual").textContent = estado.acesso?.email || "";
 
   $("#rodape-info").textContent = snap?.gerado_em
@@ -500,7 +509,8 @@ function renderAvisos(snap, agora) {
     }
     for (const [chave, nome] of [["programaveis", "Programáveis"], ["campo", "Em campo"]]) {
       const e = snap.status?.[chave]?.estado || "";
-      if (e.startsWith("erro") && !e.startsWith("erro parcial")) avisos.push({ erro: true, txt: `${nome}: ${e.slice(0, 240)}` });
+      // Só o administrador geral recebe o detalhe (os demais recebem "erro").
+      if (e.startsWith("erro") && e !== "erro" && !e.startsWith("erro parcial")) avisos.push({ erro: true, txt: `${nome}: ${e.slice(0, 240)}` });
       // Negociação: um CO que falhou na última leitura mantém os dados anteriores.
       const cos = snap[chave]?.cos_com_erro || [];
       if (cos.length) avisos.push({ txt: `${nome}: sem dados novos de ${cos.map(nomeCo).join(", ")} na última leitura (ficaram os anteriores).` });
@@ -580,6 +590,10 @@ function renderAbas(campo, programaveis, finalizadas, agora) {
   $("#cont-acessos").textContent = pendentes;
   $("#cont-acessos").style.color = pendentes ? "var(--alerta)" : "";
   $("#aba-tvs").hidden = !ehAdmin();
+  $("#aba-tecnico").hidden = !ehSuperAdmin();
+  const problemasTec = estado.tecnico?.diag?.dados?.problemas?.length || 0;
+  $("#cont-tecnico").textContent = problemasTec ? String(problemasTec) : "";
+  $("#cont-tecnico").style.color = problemasTec ? "var(--vencida)" : "";
   $("#cont-tvs").textContent = (estado.tvs || []).length;
   for (const b of $$(".aba")) b.setAttribute("aria-selected", String(b.dataset.aba === estado.aba));
 }
@@ -1296,6 +1310,128 @@ async function exportarRelatorio() {
 }
 
 // ------------------------------------------------------------------
+// ABA TÉCNICO (só o administrador geral — migração 008)
+// ------------------------------------------------------------------
+estado.tecnico = { diag: null, comandos: [], erro: null, filtroLog: "" };
+
+const TEXTO_CONFIRMAR_COMANDO = {
+  reiniciar: "Reiniciar o contêiner do ARGOS? O bot para por ~1 minuto e os ciclos em andamento recomeçam.",
+  recriar: "Recriar o contêiner do ARGOS? Mais forte que reiniciar: limpa todos os processos (zumbis, Chromes presos). Os logs atuais do contêiner se perdem.",
+  vigiar: "Rodar o diagnóstico do vigia (Claude)? Ele analisa os logs, pode reiniciar o contêiner se achar travamento e manda o relatório no ntfy.",
+};
+const NOMES_COMANDO = { reiniciar: "Reiniciar", recriar: "Recriar", vigiar: "Diagnóstico do vigia" };
+
+async function carregarTecnico() {
+  if (!ehSuperAdmin()) return;
+  const [diag, cmds] = await Promise.all([
+    estado.sb.rpc("argos_admin_diagnostico"),
+    estado.sb.rpc("argos_admin_comandos_listar"),
+  ]);
+  const erro = diag.error || cmds.error;
+  estado.tecnico.erro = erro
+    ? (/argos_admin_/.test(erro.message) ? "Aplique a migração supabase/migrations/008_argos_admin_tecnico.sql." : erro.message)
+    : null;
+  if (!diag.error) estado.tecnico.diag = diag.data;
+  if (!cmds.error) estado.tecnico.comandos = cmds.data || [];
+}
+
+const bloco = (titulo, corpo, extra = "") => `<div class="tec-card${extra}"><h3>${esc(titulo)}</h3>${corpo}</div>`;
+const pre = (texto, cls = "") => `<pre class="tec-pre${cls}">${esc(texto || "—")}</pre>`;
+
+function renderTecnico() {
+  const el = $("#tecnico");
+  const t = estado.tecnico;
+  const agora = new Date();
+  const d = t.diag?.dados;
+  const geradoEm = data(t.diag?.atualizado_em);
+  const atrasado = !geradoEm || agora - geradoEm > 3 * 60000;
+  const c = d?.coleta || {};
+
+  const partes = [];
+  if (t.erro) partes.push(`<div class="aviso erro">${esc(t.erro)}</div>`);
+  partes.push(`<div class="tec-topo">
+    <span class="${atrasado ? "tec-alerta" : ""}">Diagnóstico do servidor ${geradoEm ? haQuanto(geradoEm, agora) : "ainda não recebido"}${atrasado ? " — o agente do servidor (cron do vigia) parece parado" : ""}</span>
+    <button class="btn-mini" id="tec-recarregar">Recarregar</button>
+  </div>`);
+
+  const problemas = d?.problemas || [];
+  partes.push(`<div class="aviso${problemas.length ? " erro" : " ok"}">${problemas.length
+    ? `<b>Problemas detectados:</b><ul>${problemas.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`
+    : "Nenhum problema detectado pela checagem automática."}</div>`);
+
+  const emAndamento = t.comandos.some((x) => x.status === "pendente" || x.status === "executando");
+  const botoes = ["reiniciar", "recriar", "vigiar"].map((a) =>
+    `<button class="btn-mini${a === "reiniciar" ? " destaque" : ""}" data-comando="${a}"${emAndamento ? " disabled" : ""}>${NOMES_COMANDO[a]}</button>`).join("");
+  const historico = t.comandos.slice(0, 8).map((x) => `<tr>
+      <td>${esc(diaHora(data(x.pedido_em)))}</td><td>${esc(NOMES_COMANDO[x.acao] || x.acao)}</td>
+      <td><span class="tag ${x.status === "ok" ? "aprovado" : x.status === "falhou" ? "recusado" : "pendente"}">${esc(x.status)}</span></td>
+      <td class="tec-res">${esc((x.resultado || "").slice(0, 300))}</td></tr>`).join("");
+  partes.push(bloco("Ações", `<div class="tec-botoes">${botoes}</div>
+    <p class="tec-nota">O agente do servidor executa em até 1 minuto.${emAndamento ? " <b>Há um comando em andamento.</b>" : ""}</p>
+    ${historico ? `<table class="tec-tabela"><tbody>${historico}</tbody></table>` : ""}`, " tec-largo"));
+
+  if (d) {
+    const pidsPct = c.pids && c.pids_max ? ` (${Math.round((100 * c.pids) / c.pids_max)}%)` : "";
+    partes.push(`<div class="tec-grade">
+      ${bloco("Contêiner", `<dl>
+        <dt>Estado</dt><dd>${esc(c.container ?? "não existe")}</dd>
+        <dt>No ar desde</dt><dd>${esc(c.iniciado_em ? diaHora(data(c.iniciado_em)) : "—")}</dd>
+        <dt>Reinícios</dt><dd>${esc(String(c.reinicios ?? "—"))}</dd>
+        <dt>Init (tini)</dt><dd>${c.init ? "sim" : "<b>não</b>"}</dd>
+        <dt>Uso</dt><dd>${esc(d.docker_stats || "—")}</dd>
+        <dt>Imagem</dt><dd>${esc(d.imagem ? diaHora(data(d.imagem)) : "—")}</dd>
+        <dt>Código</dt><dd>${esc(d.commit || "—")}</dd></dl>`)}
+      ${bloco("Processos", `<dl>
+        <dt>PIDs</dt><dd>${esc(`${c.pids ?? "?"} / ${c.pids_max ?? "?"}${pidsPct}`)}</dd>
+        <dt>Zumbis</dt><dd>${esc(String(c.zumbis ?? "?"))}</dd>
+        <dt>Limite atingido</dt><dd>${esc((c.pids_eventos || "").replace("max ", "") || "0")}x</dd>
+        <dt>chromedriver morreu</dt><dd>${esc(String(c.crash_chromedriver ?? 0))}x (35 min)</dd>
+        <dt>Watchdog</dt><dd>${esc(String(c.watchdog ?? 0))}x (35 min)</dd></dl>`)}
+      ${bloco("Monitores", Object.entries(c.snapshots || {}).map(([nome, s]) => !s ? `<p>${esc(nome)}: snapshot ilegível</p>` : `
+        <p class="tec-contrato">${esc(nome)}</p><dl>${["campo", "programaveis"].map((sec) => `
+          <dt>${sec === "campo" ? "Em campo" : "Programáveis"}</dt>
+          <dd>dados ${esc(s[sec] ? haQuanto(data(s[sec]), agora) : "nunca")} · <span class="tec-estado">${esc(s.status?.[sec]?.estado || "?")}</span></dd>`).join("")}</dl>`).join(""))}
+      ${bloco("Servidor", `${pre(d.carga)}${pre(d.memoria)}${pre(d.disco)}`)}
+      ${bloco("Vigia", `<dl>
+        <dt>Token do Claude</dt><dd>${d.claude_token ? "configurado" : "<b>não configurado</b> (rode claude setup-token)"}</dd>
+        <dt>Problema desde</dt><dd>${esc(d.vigia_estado?.desde ? diaHora(data(d.vigia_estado.desde)) : "—")}</dd>
+        <dt>Último OK</dt><dd>${esc(d.vigia_estado?.ok_em ? diaHora(data(d.vigia_estado.ok_em)) : "—")}</dd></dl>
+        ${(d.incidentes || []).length ? `<p class="tec-contrato">Incidentes recentes</p>${(d.incidentes || []).slice().reverse().map((i) =>
+          `<details><summary>${esc(diaHora(data(i.quando)))}</summary>${pre(i.texto)}</details>`).join("")}` : ""}`)}
+    </div>`);
+    if (d.ultimo_relatorio) {
+      partes.push(bloco(`Último relatório do vigia · ${d.ultimo_relatorio.arquivo}`, pre(d.ultimo_relatorio.texto), " tec-largo"));
+    }
+    partes.push(bloco(`Erros nas últimas 24h (${(d.erros_24h || []).length})`, pre((d.erros_24h || []).slice().reverse().join("\n"), " tec-erros"), " tec-largo"));
+    partes.push(bloco("Logs do contêiner (últimas 400 linhas)", `
+      <input id="tec-filtro-log" class="tec-filtro" type="search" placeholder="Filtrar linhas (ex.: ERRO, CAMPO, Negociação)…" value="${esc(t.filtroLog)}">
+      <pre class="tec-pre tec-logs" id="tec-logs"></pre>`, " tec-largo"));
+    partes.push(bloco("Log do vigia", pre(d.vigia_log), " tec-largo"));
+  }
+
+  // Não redesenha enquanto o admin digita no filtro ou rola os logs.
+  const foco = document.activeElement?.id === "tec-filtro-log";
+  const rolagem = $("#tec-logs")?.scrollTop;
+  const html = partes.join("");
+  if (el.dataset.html !== html) {
+    el.innerHTML = html;
+    el.dataset.html = html;
+    if (foco) { const i = $("#tec-filtro-log"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  }
+  renderLogsTecnico(rolagem);
+}
+
+function renderLogsTecnico(rolagem) {
+  const el = $("#tec-logs");
+  if (!el) return;
+  const filtro = estado.tecnico.filtroLog.trim().toLowerCase();
+  let linhas = (estado.tecnico.diag?.dados?.logs || "").split("\n");
+  if (filtro) linhas = linhas.filter((l) => l.toLowerCase().includes(filtro));
+  el.textContent = linhas.join("\n") || "—";
+  el.scrollTop = rolagem ?? el.scrollHeight;
+}
+
+// ------------------------------------------------------------------
 // EVENTOS
 // ------------------------------------------------------------------
 function trocarAba(aba) {
@@ -1480,6 +1616,31 @@ $("#btn-exportar").addEventListener("click", exportarRelatorio);
 $("#btn-sair").addEventListener("click", () => sair());
 $("#aba-acessos").addEventListener("click", () => carregarAcessos().then(renderizar));
 $("#aba-tvs").addEventListener("click", () => carregarTvs().then(renderizar));
+$("#aba-tecnico").addEventListener("click", () => carregarTecnico().then(renderizar));
+$("#tecnico").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("[data-comando]");
+  if (btn) {
+    const acao = btn.dataset.comando;
+    if (!confirm(TEXTO_CONFIRMAR_COMANDO[acao])) return;
+    btn.disabled = true;
+    const { error } = await estado.sb.rpc("argos_admin_comando_pedir", { p_acao: acao });
+    if (error) alert(error.message);
+    await carregarTecnico();
+    renderizar();
+    return;
+  }
+  if (ev.target.closest("#tec-recarregar")) { await carregarTecnico(); renderizar(); }
+});
+$("#tecnico").addEventListener("input", (ev) => {
+  if (ev.target.id !== "tec-filtro-log") return;
+  estado.tecnico.filtroLog = ev.target.value;
+  renderLogsTecnico();
+});
+// Enquanto a aba Técnico estiver aberta, relê o diagnóstico a cada 30s (o
+// agente publica a cada minuto) — os comandos mostram o andamento.
+setInterval(() => {
+  if (estado.aba === "tecnico" && ehSuperAdmin() && !document.hidden) carregarTecnico().then(renderizar);
+}, 30_000);
 $("#btn-tema").addEventListener("click", () => {
   const raiz = document.documentElement;
   const escuroAtual = raiz.dataset.theme
