@@ -7,6 +7,11 @@ services:
     volumes:
       - argos-data:/data
     restart: unless-stopped
+    # O PID 1 do contêiner precisa recolher os processos órfãos do Chromium
+    # (renderers, crashpad). Sem um init, o Python como PID 1 deixa cada um
+    # virar zumbi; em ~18 dias eles esgotam o limite de PIDs e o chromedriver
+    # morre com status -5 (SIGTRAP) ao abrir um Chrome novo.
+    init: true
     # Dois Chromes em paralelo; o /dev/shm padrão do Docker (64MB) é pouco
     # para o Chromium mesmo com --disable-dev-shm-usage.
     shm_size: "1gb"
