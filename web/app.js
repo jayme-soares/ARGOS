@@ -1367,7 +1367,7 @@ function renderTecnico() {
       <td><span class="tag ${x.status === "ok" ? "aprovado" : x.status === "falhou" ? "recusado" : "pendente"}">${esc(x.status)}</span></td>
       <td class="tec-res">${esc((x.resultado || "").slice(0, 300))}</td></tr>`).join("");
   partes.push(bloco("Ações", `<div class="tec-botoes">${botoes}</div>
-    <p class="tec-nota">O agente do servidor executa em até 1 minuto.${emAndamento ? " <b>Há um comando em andamento.</b>" : ""}</p>
+    <p class="tec-nota">O agente do servidor executa em até 30 segundos.${emAndamento ? " <b>Há um comando em andamento.</b>" : ""}</p>
     ${historico ? `<table class="tec-tabela"><tbody>${historico}</tbody></table>` : ""}`, " tec-largo"));
 
   if (d) {
@@ -1636,11 +1636,11 @@ $("#tecnico").addEventListener("input", (ev) => {
   estado.tecnico.filtroLog = ev.target.value;
   renderLogsTecnico();
 });
-// Enquanto a aba Técnico estiver aberta, relê o diagnóstico a cada 30s (o
-// agente publica a cada minuto) — os comandos mostram o andamento.
+// Enquanto a aba Técnico estiver aberta, relê o diagnóstico a cada 15s (o
+// agente publica a cada 30s) — os comandos mostram o andamento.
 setInterval(() => {
   if (estado.aba === "tecnico" && ehSuperAdmin() && !document.hidden) carregarTecnico().then(renderizar);
-}, 30_000);
+}, 15_000);
 $("#btn-tema").addEventListener("click", () => {
   const raiz = document.documentElement;
   const escuroAtual = raiz.dataset.theme

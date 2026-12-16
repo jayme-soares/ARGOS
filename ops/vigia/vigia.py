@@ -5,7 +5,7 @@
                          ntfy e chama o Claude (headless) para diagnosticar e
                          corrigir. Sem Claude disponível, reinicia o contêiner.
     vigia.py resumo   -> uma vez por dia: manda um "tudo ok"/resumo no ntfy.
-    vigia.py painel   -> a cada minuto: publica o diagnóstico da aba Técnico do
+    vigia.py painel   -> a cada 30 s: publica o diagnóstico da aba Técnico do
                          painel e executa os comandos pedidos por ela.
     vigia.py testar   -> só imprime o diagnóstico, sem avisar nem corrigir.
 
